@@ -80,7 +80,20 @@ the same; a version that is already released is left alone.
 | M                   | mute              |
 | O                   | settings (title screen or while paused) |
 
-Touch devices get on-screen buttons.
+### Phones and tablets
+
+The game adapts to the screen instead of showing a fixed 16:9 picture:
+
+* The playfield takes the shape of the screen, in portrait or landscape, and
+  rotating the device mid-game re-fits it (and pauses). Small screens get a
+  closer view so everything is drawn larger, and slightly fewer rocks to match
+  the smaller field.
+* Touch devices get on-screen buttons (rotate, thrust, fire, bomb, jump) sized
+  to the screen, a pause button at the top, and tap-to-start. Buttons support
+  multi-touch and sliding a thumb from one to the next.
+* The HUD, title screen, high-score table, settings menu and name entry
+  re-arrange themselves for narrow or short screens, and everything stays
+  clear of notches and home bars.
 
 * **Rock** asteroids split in two. **Ice** is fast and shatters into three.
   **Iron** takes several hits. **Crystal** detonates with a shockwave that

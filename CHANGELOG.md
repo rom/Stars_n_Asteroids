@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Responsive design for phones and tablets: the playfield follows the screen
+  shape in portrait and landscape, with touch controls, an on-screen pause
+  button and layouts that adapt to narrow or short screens.
+
 ## v1.0.0
 
 First release.
