@@ -30,6 +30,19 @@ func text(s string, x, y float64, size int, color, align string) {
 	ctx.Call("fillText", s, x, y)
 }
 
+// textFit draws text, shrinking the font if needed so it is at most maxW wide.
+func textFit(s string, x, y float64, size int, color, align string, maxW float64) {
+	setFont(size)
+	if w := ctx.Call("measureText", s).Get("width").Float(); w > maxW && w > 0 {
+		size = max(9, int(float64(size)*maxW/w))
+	}
+	text(s, x, y, size, color, align)
+}
+
+// narrow reports whether the playfield is too slim for the wide HUD and
+// title layouts (phones held upright, small windows).
+func narrow() bool { return W < 900 }
+
 func hsl(h, s, l float64) string {
 	return "hsl(" + ftoa(math.Mod(h, 360)) + "," + ftoa(s) + "%," + ftoa(l) + "%)"
 }
@@ -158,16 +171,21 @@ func (g *game) draw() {
 		g.drawHUD()
 		ctx.Set("fillStyle", "rgba(2,3,10,0.55)")
 		ctx.Call("fillRect", 0, 0, W, H)
+		cy := H / 2
 		if g.won {
-			text("GALAXY CLEARED", W/2, 280, 76, "#ffd84a", "center")
-			text("All 35 levels survived. The stars are yours.", W/2, 335, 24, "#cfe6ff", "center")
+			textFit("GALAXY CLEARED", W/2, cy-80, 76, "#ffd84a", "center", W-40)
+			textFit("All 35 levels survived. The stars are yours.", W/2, cy-28, 24, "#cfe6ff", "center", W-40)
 		} else {
-			text("GAME OVER", W/2, 290, 84, "#ff5c6c", "center")
-			text("Reached level "+strconv.Itoa(g.reached)+" - "+levels.Get(g.reached).Name, W/2, 340, 24, "#cfe6ff", "center")
+			textFit("GAME OVER", W/2, cy-72, 84, "#ff5c6c", "center", W-40)
+			textFit("Reached level "+strconv.Itoa(g.reached)+" - "+levels.Get(g.reached).Name, W/2, cy-22, 24, "#cfe6ff", "center", W-40)
 		}
-		text("SCORE  "+commas(g.score), W/2, 400, 40, "#ffffff", "center")
+		textFit("SCORE  "+commas(g.score), W/2, cy+40, 40, "#ffffff", "center", W-40)
 		if g.asked && (g.score == 0 || g.practice > 1) {
-			text("PRESS ENTER", W/2, 470, 22, "#9fc4e8", "center")
+			msg := "PRESS ENTER"
+			if touchUI {
+				msg = "TAP TO CONTINUE"
+			}
+			text(msg, W/2, cy+110, 22, "#9fc4e8", "center")
 		}
 	}
 	if g.practice > 1 {
@@ -395,6 +413,7 @@ func (g *game) drawWorld() {
 
 func (g *game) drawHUD() {
 	s := &g.ship
+	slim := narrow()
 	text(commas(g.score), 18, 36, 30, "#ffffff", "left")
 	if g.mult > 1 {
 		text("x"+strconv.Itoa(g.mult), 18, 64, 22, "#ffd84a", "left")
@@ -411,27 +430,54 @@ func (g *game) drawHUD() {
 		}
 	}
 
-	text("LEVEL "+strconv.Itoa(g.lvl.Num)+" / "+strconv.Itoa(levels.Count), W/2, 28, 18, "#cfe6ff", "center")
-	text(g.lvl.SectorName+" - "+g.lvl.Name, W/2, 48, 14, "#8fa9cc", "center")
-
-	for i := 0; i < g.lives; i++ {
-		drawShip(W-28-float64(i)*30, 30, -math.Pi/2, 0.8, false, 0)
+	// Level: on slim screens there is only room between score and ships for
+	// a short label.
+	if slim {
+		textFit("LEVEL "+strconv.Itoa(g.lvl.Num)+" / "+strconv.Itoa(levels.Count), W/2, 28, 18, "#cfe6ff", "center", W-340)
+		textFit(g.lvl.Name, W/2, 48, 14, "#8fa9cc", "center", W-340)
+	} else {
+		text("LEVEL "+strconv.Itoa(g.lvl.Num)+" / "+strconv.Itoa(levels.Count), W/2, 28, 18, "#cfe6ff", "center")
+		text(g.lvl.SectorName+" - "+g.lvl.Name, W/2, 48, 14, "#8fa9cc", "center")
 	}
-	for i := 0; i < g.bombs; i++ {
-		circle(W-28-float64(i)*26, 62, 8)
-		fill("#0a1326")
-		stroke("#ff6bf0", 2.5)
+	if g.diff.id != "normal" {
+		text(g.diff.name, W/2, 66, 12, "#8fa9cc", "center")
 	}
 
-	// Active power-ups.
-	y := H - 18.0
+	// Ships and bombs: icons when there is room, otherwise icon + count.
+	if slim {
+		drawShip(W-62, 30, -math.Pi/2, 0.8, false, 0)
+		text("x"+strconv.Itoa(g.lives), W-16, 37, 20, "#ffffff", "right")
+		if g.bombs > 0 {
+			circle(W-62, 60, 8)
+			fill("#0a1326")
+			stroke("#ff6bf0", 2.5)
+			text("x"+strconv.Itoa(g.bombs), W-16, 67, 20, "#ff6bf0", "right")
+		}
+	} else {
+		for i := 0; i < g.lives; i++ {
+			drawShip(W-28-float64(i)*30, 30, -math.Pi/2, 0.8, false, 0)
+		}
+		for i := 0; i < g.bombs; i++ {
+			circle(W-28-float64(i)*26, 62, 8)
+			fill("#0a1326")
+			stroke("#ff6bf0", 2.5)
+		}
+	}
+
+	// Power-ups and jump charge sit in the bottom corners - except with
+	// on-screen controls, which cover those corners: then they move up top.
+	y, step := H-18.0, -20.0
+	if touchUI {
+		y, step = 98, 20
+	}
+	jy := y
 	bar := func(label, col string, left, total float64) {
 		text(label, 18, y, 14, col, "left")
 		ctx.Set("fillStyle", "rgba(255,255,255,0.15)")
 		ctx.Call("fillRect", 96, y-10, 110, 8)
 		ctx.Set("fillStyle", col)
 		ctx.Call("fillRect", 96, y-10, 110*left/total, 8)
-		y -= 20
+		y += step
 	}
 	if s.triple > 0 {
 		bar("TRIPLE", "#7dff9a", s.triple, 14)
@@ -445,91 +491,180 @@ func (g *game) drawHUD() {
 
 	// Space-jump charge.
 	if s.alive {
-		const bw = 110.0
+		bw := 110.0
+		if slim {
+			bw = 70
+		}
 		frac := 1 - s.jumpCool/jumpCooldown
 		col := "#b78cff"
-		label := "JUMP " + keyLabel(cfg.keys[actJump][0])
+		label := "JUMP"
+		if !touchUI {
+			label += " " + keyLabel(cfg.keys[actJump][0])
+		}
 		if frac < 1 {
 			col = "#6a5a8c"
 			label = "JUMP " + strconv.FormatFloat(s.jumpCool, 'f', 1, 64) + "s"
 		}
-		text(label, W-18-bw-10, H-18, 14, col, "right")
+		text(label, W-18-bw-10, jy, 14, col, "right")
 		ctx.Set("fillStyle", "rgba(255,255,255,0.15)")
-		ctx.Call("fillRect", W-18-bw, H-28, bw, 8)
+		ctx.Call("fillRect", W-18-bw, jy-10, bw, 8)
 		ctx.Set("fillStyle", col)
-		ctx.Call("fillRect", W-18-bw, H-28, bw*frac, 8)
-	}
-	if g.diff.id != "normal" {
-		text(g.diff.name, W/2, 66, 12, "#8fa9cc", "center")
+		ctx.Call("fillRect", W-18-bw, jy-10, bw*frac, 8)
 	}
 
 	// Guardian health.
 	for _, e := range g.enemies {
 		if e.kind == eBoss {
-			w := 420.0
+			w := math.Min(420, W-120)
+			if slim { // fit between the score and the ship counter
+				w = W - 340
+			}
 			ctx.Set("fillStyle", "rgba(255,255,255,0.15)")
 			ctx.Call("fillRect", W/2-w/2, 74, w, 10)
 			ctx.Set("fillStyle", "#ff6bf0")
 			ctx.Call("fillRect", W/2-w/2, 74, w*float64(e.hp)/float64(e.maxhp), 10)
 		}
 	}
+
+	// Pause button for touch screens.
+	if touchUI && g.st == stPlay && !g.paused {
+		x, py, r := pauseIcon()
+		alpha(0.55)
+		circle(x, py, r)
+		fill("#0a1326")
+		stroke("#9fc4e8", 2)
+		ctx.Set("fillStyle", "#cfe6ff")
+		ctx.Call("fillRect", x-7, py-8, 5, 16)
+		ctx.Call("fillRect", x+2, py-8, 5, 16)
+		alpha(1)
+	}
 }
 
 func (g *game) drawBanners() {
+	cy := H / 2
 	if g.intro > 0 {
 		alpha(math.Min(1, g.intro/0.6))
 		if g.lvl.Boss {
-			text("WARNING", W/2, 250, 30, "#ff5c6c", "center")
+			text("WARNING", W/2, cy-110, 30, "#ff5c6c", "center")
 		} else {
-			text("LEVEL "+strconv.Itoa(g.lvl.Num), W/2, 250, 30, "#9fc4e8", "center")
+			text("LEVEL "+strconv.Itoa(g.lvl.Num), W/2, cy-110, 30, "#9fc4e8", "center")
 		}
-		text(g.lvl.Name, W/2, 312, 60, "#ffffff", "center")
-		text(g.lvl.SectorName, W/2, 348, 20, hsl(g.lvl.Hue, 80, 70), "center")
+		textFit(g.lvl.Name, W/2, cy-48, 60, "#ffffff", "center", W-40)
+		text(g.lvl.SectorName, W/2, cy-12, 20, hsl(g.lvl.Hue, 80, 70), "center")
 		alpha(1)
 	}
 	if g.clearT > 0 && g.lvl.Num < levels.Count {
-		text("LEVEL CLEAR", W/2, H/2-20, 54, "#7dff9a", "center")
+		textFit("LEVEL CLEAR", W/2, cy-20, 54, "#7dff9a", "center", W-40)
 	}
 	if g.paused {
 		ctx.Set("fillStyle", "rgba(2,3,10,0.6)")
 		ctx.Call("fillRect", 0, 0, W, H)
-		text("PAUSED", W/2, H/2, 64, "#ffffff", "center")
-		text(keyLabel(cfg.keys[actPause][0])+" / Esc to resume  -  O for settings", W/2, H/2+44, 20, "#9fc4e8", "center")
-		text("difficulty changes apply to the next game", W/2, H/2+72, 14, "#7f93b3", "center")
+		text("PAUSED", W/2, cy, 64, "#ffffff", "center")
+		hint := keyLabel(cfg.keys[actPause][0]) + " / Esc to resume  -  O for settings"
+		if touchUI {
+			hint = "tap to resume  -  gear button for settings"
+		}
+		textFit(hint, W/2, cy+44, 20, "#9fc4e8", "center", W-40)
+		textFit("difficulty changes apply to the next game", W/2, cy+72, 14, "#7f93b3", "center", W-40)
 	}
 }
 
 func (g *game) drawTitle() {
 	ctx.Set("fillStyle", "rgba(2,3,10,0.45)")
 	ctx.Call("fillRect", 0, 0, W, H)
+	slim := narrow()
+	low := H < 620 // phone held sideways: little vertical room
 
-	grad := ctx.Call("createLinearGradient", 300, 0, 980, 0)
+	// Title: one line when there is room, two on slim screens.
+	grad := ctx.Call("createLinearGradient", W/2-340, 0, W/2+340, 0)
 	grad.Call("addColorStop", 0, "#ffd84a")
 	grad.Call("addColorStop", 0.5, "#ff6bf0")
 	grad.Call("addColorStop", 1, "#39d5ff")
-	setFont(84)
-	ctx.Set("textAlign", "center")
-	ctx.Set("fillStyle", grad)
-	ctx.Call("fillText", "STARS n ASTEROIDS", W/2, 120)
-	path(W/2-455, 92, g.t, 22, starShape)
-	fill("#ffd84a")
-	path(W/2+455, 92, -g.t, 22, starShape)
-	fill("#39d5ff")
-	text("35 levels  -  5 sectors  -  5 guardians", W/2, 158, 20, "#9fc4e8", "center")
+	title := func(s string, y float64, size int, maxW float64) float64 {
+		setFont(size)
+		w := ctx.Call("measureText", s).Get("width").Float()
+		if w > maxW {
+			size = int(float64(size) * maxW / w)
+			w = maxW
+			setFont(size)
+		}
+		ctx.Set("textAlign", "center")
+		ctx.Set("fillStyle", grad)
+		ctx.Call("fillText", s, W/2, y)
+		return w
+	}
+	y := 120.0
+	switch {
+	case slim:
+		y = 110
+		title("STARS n", y, 84, W-240) // leaves the corner free for the settings button
+		y += 78
+		title("ASTEROIDS", y, 84, W-60)
+	case low:
+		y = 76
+		title("STARS n ASTEROIDS", y, 60, W-260)
+	default:
+		w := title("STARS n ASTEROIDS", y, 84, W-260)
+		path(W/2-w/2-40, y-28, g.t, 22, starShape)
+		fill("#ffd84a")
+		path(W/2+w/2+40, y-28, -g.t, 22, starShape)
+		fill("#39d5ff")
+	}
+	y += 38
+	if low && !slim {
+		y -= 8
+	}
+	text("35 levels  -  5 sectors  -  5 guardians", W/2, y, 20, "#9fc4e8", "center")
 
-	// High scores.
-	text("HIGH SCORES", W/2, 215, 24, "#ffd84a", "center")
+	// Footer, anchored to the bottom edge.
+	fy := H - 50.0
+	tip1 := "Collect stars to raise your score multiplier."
+	tip2 := "Crystal asteroids explode - keep your distance, or use them."
+	if W < 1000 {
+		textFit(tip2, W/2, fy+10, 15, "#7f93b3", "center", W-32)
+		fy -= 10
+		textFit(tip1, W/2, fy, 15, "#7f93b3", "center", W-32)
+	} else {
+		text(tip1+"  "+tip2, W/2, fy, 15, "#7f93b3", "center")
+	}
+	fy -= 26
+	if !touchUI {
+		kl := func(a action) string { return keyLabel(cfg.keys[a][0]) }
+		textFit(kl(actLeft)+" "+kl(actRight)+"  steer     "+kl(actThrust)+"  thrust     "+kl(actFire)+"  fire     "+kl(actBomb)+"  nova bomb     "+
+			kl(actJump)+"  space jump     "+kl(actPause)+"  pause     "+kl(actMute)+"  mute", W/2, fy, 16, "#9fc4e8", "center", W-32)
+		fy -= 28
+	}
+	how := "O  or  the gear button  for settings"
+	start := "PRESS ENTER OR TAP TO START"
+	if touchUI {
+		how = "gear button for settings"
+		start = "TAP TO START"
+	}
+	textFit("DIFFICULTY: "+difficulties[cfg.diff].name+"     -     "+how, W/2, fy, 16, "#b78cff", "center", W-32)
+	fy -= 28
+	if math.Mod(g.t, 1.1) < 0.75 {
+		textFit(start, W/2, fy, 28, "#ffffff", "center", W-40)
+	}
+
+	// High scores: as many rows as fit between the title and the footer,
+	// squeezed sideways on slim screens.
+	y += 52
+	text("HIGH SCORES", W/2, y, 24, "#ffd84a", "center")
+	y += 35
+	rows := max(3, min(10, int((fy-44-y)/28)+1))
+	k := math.Min(1, (W-80)/500)
+	fs := func(n float64) int { return int(math.Round(n * k)) }
 	switch {
 	case len(g.scores) == 0 && g.scoresErr:
-		text("score server unreachable", W/2, 260, 18, "#ff8a8a", "center")
+		text("score server unreachable", W/2, y+10, 18, "#ff8a8a", "center")
 	case len(g.scores) == 0:
-		text("no scores yet - be the first!", W/2, 260, 18, "#8fa9cc", "center")
+		text("no scores yet - be the first!", W/2, y+10, 18, "#8fa9cc", "center")
 	}
 	for i, r := range g.scores {
-		if i >= 10 {
+		if i >= rows {
 			break
 		}
-		y := 250 + float64(i)*28
+		ry := y + float64(i)*28
 		col := "#cfe6ff"
 		if i+1 == g.myRank {
 			col = "#7dff9a"
@@ -537,24 +672,14 @@ func (g *game) drawTitle() {
 				col = "#ffffff"
 			}
 		}
-		text(strconv.Itoa(i+1)+".", W/2-245, y, 20, col, "right")
-		text(r.name, W/2-230, y, 20, col, "left")
-		text(commas(r.score), W/2+90, y, 20, col, "right")
-		text("L"+strconv.Itoa(r.level), W/2+150, y, 16, "#8fa9cc", "right")
-		text(diffShort(r.diff), W/2+165, y, 14, "#8fa9cc", "left")
+		text(strconv.Itoa(i+1)+".", W/2-245*k, ry, fs(20), col, "right")
+		text(r.name, W/2-230*k, ry, fs(20), col, "left")
+		text(commas(r.score), W/2+90*k, ry, fs(20), col, "right")
+		text("L"+strconv.Itoa(r.level), W/2+150*k, ry, fs(16), "#8fa9cc", "right")
+		text(diffShort(r.diff), W/2+165*k, ry, fs(14), "#8fa9cc", "left")
 	}
-	if g.myRank > 10 {
-		text("your rank: "+strconv.Itoa(g.myRank), W/2, 250+10*28, 18, "#7dff9a", "center")
+	if g.myRank > rows {
+		text("your rank: "+strconv.Itoa(g.myRank), W/2, y+float64(rows)*28, 18, "#7dff9a", "center")
 	}
-
-	if math.Mod(g.t, 1.1) < 0.75 {
-		text("PRESS ENTER OR TAP TO START", W/2, 588, 28, "#ffffff", "center")
-	}
-	text("DIFFICULTY: "+difficulties[cfg.diff].name+"     -     O  or  the gear button  for settings", W/2, 616, 16, "#b78cff", "center")
-	kl := func(a action) string { return keyLabel(cfg.keys[a][0]) }
-	text(kl(actLeft)+" "+kl(actRight)+"  steer     "+kl(actThrust)+"  thrust     "+kl(actFire)+"  fire     "+kl(actBomb)+"  nova bomb     "+
-		kl(actJump)+"  space jump     "+kl(actPause)+"  pause     "+kl(actMute)+"  mute", W/2, 644, 16, "#9fc4e8", "center")
-	text("Collect stars to raise your score multiplier.  Crystal asteroids explode - keep your distance, or use them.",
-		W/2, 670, 15, "#7f93b3", "center")
 	text(version.Version, W-14, H-12, 13, "#5f7190", "right")
 }

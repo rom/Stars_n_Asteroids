@@ -10,9 +10,14 @@ import (
 	"stars_n_asteroids/internal/levels"
 )
 
+// W and H are the size of the playfield in logical units. They follow the
+// shape of the screen (see resize): 1280x720 on a 16:9 desktop window, taller
+// than wide on a phone held upright.
+var W, H = baseW, baseH
+
 const (
-	W, H = 1280.0, 720.0
-	tau  = 2 * math.Pi
+	baseW, baseH = 1280.0, 720.0
+	tau          = 2 * math.Pi
 
 	maxLives     = 6
 	maxBombs     = 3
@@ -245,6 +250,9 @@ func (g *game) startLevel(n int) {
 	d := g.diff
 	g.lvl.Speed *= d.speed
 	g.lvl.Rocks = max(2, g.lvl.Rocks+d.extra)
+	// Smaller playfields (phones) get proportionally fewer rocks.
+	area := math.Max(0.7, math.Min(1.1, W*H/(baseW*baseH)))
+	g.lvl.Rocks = max(2, int(math.Round(float64(g.lvl.Rocks)*area)))
 	g.lvl.SpawnEvery *= d.fire
 	g.lvl.BossHP = int(float64(g.lvl.BossHP) * d.boss)
 	g.reached = n
@@ -345,6 +353,42 @@ func newAsteroid(kind, size int, x, y, speed float64) *asteroid {
 	a.a = rand.Float64() * tau
 	a.spin = (rand.Float64() - 0.5) * 1.6
 	return a
+}
+
+// resized adapts the world after the playfield changed size, for example
+// when a phone is rotated.
+func (g *game) resized(oldW, oldH float64) {
+	if oldW == W && oldH == H {
+		return
+	}
+	for i := range g.bg {
+		g.bg[i].x *= W / oldW
+		g.bg[i].y *= H / oldH
+	}
+	s := &g.ship
+	s.x = math.Max(0, math.Min(W, s.x))
+	s.y = math.Max(0, math.Min(H, s.y))
+	for _, p := range g.picks {
+		p.x, p.y = math.Min(p.x, W), math.Min(p.y, H)
+	}
+	for _, a := range g.asts { // wrap() only steps one field per frame
+		a.x, a.y = math.Mod(a.x, W), math.Mod(a.y, H)
+	}
+	// A real change of shape mid-game is disorienting: give the player a pause.
+	if math.Abs(W-oldW) > oldW*0.1 || math.Abs(H-oldH) > oldH*0.1 {
+		g.autoPause()
+	}
+}
+
+// pauseIcon is where the on-screen pause button is drawn (touch devices).
+func pauseIcon() (x, y, r float64) { return W / 2, 112, 20 }
+
+func tappedPause() bool {
+	if !touchUI || !pressed["Tap"] {
+		return false
+	}
+	x, y, r := pauseIcon()
+	return dist2(tapX, tapY, x, y) < (r+12)*(r+12)
 }
 
 func (g *game) autoPause() {
@@ -594,7 +638,7 @@ func (g *game) update(dt float64) {
 			g.start()
 		}
 	case stPlay:
-		if g.dying == 0 && (hit(actPause) || rawHit("Escape")) {
+		if g.dying == 0 && (hit(actPause) || rawHit("Escape") || !g.paused && tappedPause()) {
 			g.paused = !g.paused
 			snd.setThrust(false)
 		} else if g.paused && rawHit("KeyO") {
@@ -980,8 +1024,8 @@ func (g *game) updateEnemies(dt float64) {
 			e.a = math.Atan2(e.vy, e.vx)
 		case eBoss:
 			tier := l.Sector
-			tx := W/2 + 420*math.Sin(e.t*0.42)
-			ty := 210 + 140*math.Sin(e.t*0.67)
+			tx := W/2 + W*0.33*math.Sin(e.t*0.42)
+			ty := H*0.3 + H*0.19*math.Sin(e.t*0.67)
 			k := math.Min(1, dt*1.4)
 			e.x += (tx - e.x) * k
 			e.y += (ty - e.y) * k

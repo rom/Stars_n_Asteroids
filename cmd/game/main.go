@@ -16,6 +16,12 @@ var (
 	canvas js.Value
 	ctx    js.Value
 	scale  = 1.0
+	stage  js.Value // element the canvas is fitted into (inside the safe area)
+
+	touchUI    bool     // on-screen controls enabled
+	touchShown bool     // ... and currently visible
+	touchEl    js.Value // their container
+	tapX, tapY float64  // last canvas tap, in playfield coordinates
 
 	keys    = map[string]bool{} // currently held
 	pressed = map[string]bool{} // went down since the last frame
@@ -74,10 +80,34 @@ func listen(target js.Value, event string, f func(e js.Value)) {
 	}), map[string]any{"passive": false})
 }
 
+// resize fits the canvas to the screen and picks the playfield size.
+//
+// The playfield takes the shape of the available space, so phones and tablets
+// are filled edge to edge in either orientation instead of showing a small
+// letterboxed picture. The short side is 720 logical units, or 540 on small
+// screens so that everything is drawn larger there. Extreme shapes (beyond
+// 21:9) are letterboxed.
 func resize() {
-	ww := win.Get("innerWidth").Float()
-	wh := win.Get("innerHeight").Float()
-	cw := math.Min(ww, wh*W/H)
+	r := stage.Call("getBoundingClientRect")
+	sw, sh := r.Get("width").Float(), r.Get("height").Float()
+	if sw < 50 || sh < 50 {
+		return
+	}
+	short := 720.0
+	if math.Min(sw, sh) < 600 {
+		short = 540
+	}
+	const maxAspect = 21.0 / 9
+	oldW, oldH := W, H
+	if sw >= sh {
+		H = short
+		W = math.Round(short * math.Min(sw/sh, maxAspect))
+	} else {
+		W = short
+		H = math.Round(short * math.Min(sh/sw, maxAspect))
+	}
+
+	cw := math.Min(sw, sh*W/H)
 	ch := cw * H / W
 	dpr := win.Get("devicePixelRatio").Float()
 	if dpr < 1 || math.IsNaN(dpr) {
@@ -92,6 +122,24 @@ func resize() {
 	style.Set("width", ftoa(math.Round(cw))+"px")
 	style.Set("height", ftoa(math.Round(ch))+"px")
 	scale = cw * dpr / W
+	if g != nil {
+		g.resized(oldW, oldH)
+	}
+}
+
+// setTouchUI switches the on-screen controls on. It is called at start-up on
+// touch-first devices, and on the first touch anywhere else.
+func setTouchUI() {
+	if !touchUI {
+		touchUI = true
+		doc.Get("body").Get("classList").Call("add", "touch")
+	}
+}
+
+func noteTouch(e js.Value) {
+	if t := e.Get("pointerType"); t.Type() == js.TypeString && t.String() == "touch" {
+		setTouchUI()
+	}
 }
 
 func isTyping(e js.Value) bool {
@@ -136,8 +184,19 @@ func setupInput() {
 		}
 	})
 	listen(win, "resize", func(js.Value) { resize() })
+	listen(win, "orientationchange", func(js.Value) { resize() })
+	if vv := win.Get("visualViewport"); vv.Truthy() {
+		listen(vv, "resize", func(js.Value) { resize() })
+	}
 	listen(canvas, "pointerdown", func(e js.Value) {
 		snd.unlock()
+		noteTouch(e)
+		// Remember where the tap landed, in playfield coordinates.
+		r := canvas.Call("getBoundingClientRect")
+		if w := r.Get("width").Float(); w > 0 {
+			tapX = (e.Get("clientX").Float() - r.Get("left").Float()) * W / w
+			tapY = (e.Get("clientY").Float() - r.Get("top").Float()) * H / r.Get("height").Float()
+		}
 		pressed["Tap"] = true
 		e.Call("preventDefault")
 	})
@@ -148,25 +207,55 @@ func setupInput() {
 	for i := 0; i < btns.Length(); i++ {
 		b := btns.Index(i)
 		code := "Touch:" + b.Get("dataset").Get("act").String()
-		listen(b, "pointerdown", func(e js.Value) {
-			snd.unlock()
-			e.Call("preventDefault")
+		on := func() {
 			press(code)
 			b.Get("classList").Call("add", "on")
-		})
-		up := func(e js.Value) {
+		}
+		off := func(js.Value) {
 			delete(keys, code)
 			b.Get("classList").Call("remove", "on")
 		}
-		listen(b, "pointerup", up)
-		listen(b, "pointercancel", up)
-		listen(b, "pointerleave", up)
+		listen(b, "pointerdown", func(e js.Value) {
+			snd.unlock()
+			noteTouch(e)
+			e.Call("preventDefault")
+			// Touches are captured by the element they start on; let go of
+			// that so a thumb can slide from one button to the next.
+			try(func() { b.Call("releasePointerCapture", e.Get("pointerId")) })
+			on()
+		})
+		listen(b, "pointerenter", func(e js.Value) {
+			if e.Get("buttons").Int() > 0 {
+				on()
+			}
+		})
+		listen(b, "pointerup", off)
+		listen(b, "pointercancel", off)
+		listen(b, "pointerleave", off)
+	}
+}
+
+// showTouch shows the on-screen controls only while actually flying.
+func showTouch(on bool) {
+	if on != touchShown {
+		touchShown = on
+		touchEl.Get("classList").Call("toggle", "hidden", !on)
+		if !on {
+			for a := range actNames {
+				delete(keys, "Touch:"+actNames[a])
+			}
+		}
 	}
 }
 
 func main() {
 	canvas = doc.Call("getElementById", "game")
 	ctx = canvas.Call("getContext", "2d")
+	stage = doc.Call("getElementById", "stage")
+	touchEl = doc.Call("getElementById", "touch")
+	if m := win.Call("matchMedia", "(pointer: coarse)"); m.Get("matches").Bool() {
+		setTouchUI()
+	}
 	resize()
 
 	g = newGame()
@@ -195,6 +284,7 @@ func main() {
 			g.update(dt)
 		}
 		showGear(!settingsOpen && (g.st == stTitle || g.st == stPlay && g.paused))
+		showTouch(!settingsOpen && g.st == stPlay && !g.paused)
 		g.draw()
 		snd.tick()
 		clear(pressed)
