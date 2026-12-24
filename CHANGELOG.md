@@ -5,6 +5,8 @@
 - Responsive design for phones and tablets: the playfield follows the screen
   shape in portrait and landscape, with touch controls, an on-screen pause
   button and layouts that adapt to narrow or short screens.
+- English and Swedish: the game follows the browser's language, and two flags
+  in the top right corner change it.
 
 ## v1.0.0
 

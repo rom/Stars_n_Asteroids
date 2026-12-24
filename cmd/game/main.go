@@ -270,6 +270,8 @@ func main() {
 	setupSettings()
 	setupInput()
 	setupEntryForm()
+	setupLang(relabel)
+	relabel()
 
 	last := -1.0
 	var frame js.Func
@@ -284,6 +286,7 @@ func main() {
 			g.update(dt)
 		}
 		showGear(!settingsOpen && (g.st == stTitle || g.st == stPlay && g.paused))
+		showFlags(g.st != stPlay || g.paused)
 		showTouch(!settingsOpen && g.st == stPlay && !g.paused)
 		g.draw()
 		snd.tick()
