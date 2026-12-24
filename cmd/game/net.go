@@ -82,9 +82,19 @@ func setupEntryForm() {
 	listen(doc.Call("getElementById", "skipBtn"), "click", func(js.Value) { closeEntry(true) })
 }
 
-func showEntry(title, text string) {
+// labelEntry writes the texts of the name form for the run that just ended.
+func labelEntry() {
+	title := tr("GAME OVER")
+	if g.won {
+		title = tr("GALAXY CLEARED!")
+	}
 	doc.Call("getElementById", "entryTitle").Set("textContent", title)
-	doc.Call("getElementById", "entryText").Set("textContent", text)
+	doc.Call("getElementById", "entryText").Set("textContent",
+		tr("Score {n} - enter your name, pilot", "n", commas(g.score)))
+}
+
+func showEntry() {
+	labelEntry()
 	try(func() {
 		if v := win.Get("localStorage").Call("getItem", "sna-name"); v.Type() == js.TypeString {
 			nameInput.Set("value", v.String())

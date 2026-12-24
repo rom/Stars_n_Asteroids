@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Stars n Asteroids</title>
+<link rel="stylesheet" href="css/flags.css">
 <style>
   :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
     --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); }
@@ -30,7 +31,8 @@
   #nameForm button { font: inherit; font-weight: bold; letter-spacing: .1em; padding: 9px 18px; border-radius: 8px; cursor: pointer;
     border: 1px solid #39d5ff; background: #39d5ff; color: #04101f; }
   #nameForm button.ghost { background: transparent; color: #9fc4e8; border-color: #44597a; }
-  #gearBtn { position: fixed; top: calc(var(--st) + 12px); right: calc(var(--sr) + 12px); font: inherit; font-weight: bold; font-size: 13px; letter-spacing: .1em;
+  /* The language flags have the corner; the settings button is beside them. */
+  #gearBtn { position: fixed; top: calc(var(--st) + 10px); right: calc(var(--sr) + 92px); font: inherit; font-weight: bold; font-size: 13px; letter-spacing: .1em;
     padding: 8px 14px; border-radius: 8px; cursor: pointer; border: 1px solid #b78cff; background: rgba(20, 12, 44, .8); color: #e3d2ff; }
   #gearBtn.hidden, #settings.hidden { display: none; }
   #settings { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2, 3, 10, .75); }
@@ -65,6 +67,11 @@
     #nameForm h2 { font-size: 17px; }
     #nameForm p { margin-bottom: 8px; }
     #nameForm .row { margin-top: 10px; }
+  }
+  /* Where the panel is as wide as the screen it starts below the flags. */
+  @media (max-width: 800px) {
+    #settings { padding-top: calc(var(--st) + 48px); box-sizing: border-box; }
+    #settings .panel { max-height: calc(98vh - 52px); max-height: calc(98dvh - 52px); }
   }
   body.touch #settings button, body.touch #settings select { padding: 10px 8px; }
   body.touch #colorRows input { height: 38px; }
@@ -137,7 +144,9 @@
 </div>
 
 <script src="wasm_exec.js"></script>
-<script>
+<script type="module">
+import "./js/page.js";
+import { t } from "./js/i18n.js";
 (async () => {
   const loading = document.getElementById("loading");
   try {
@@ -149,7 +158,7 @@
     await go.run(instance);
   } catch (err) {
     loading.classList.remove("hidden");
-    loading.textContent = "Failed to start: " + err.message;
+    loading.textContent = t('Failed to start: {error}', { error: err.message });
     console.error(err);
   }
 })();

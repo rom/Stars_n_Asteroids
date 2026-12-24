@@ -11,6 +11,8 @@ written entirely in Go:
   chord progression, every level its own melody, and the tempo rises as you go.
 * **35 levels** in five sectors, each sector ending in a guardian boss
   (`internal/levels`).
+* **English and Swedish** – follows the browser, or pick a flag in the top right
+  corner (`web/static/js/lang/sv.js`).
 
 No third-party dependencies – only the Go standard library.
 

@@ -24,7 +24,7 @@ const (
 )
 
 var actNames = [numActions]string{"left", "right", "thrust", "fire", "bomb", "jump", "pause", "mute"}
-var actLabels = [numActions]string{"Rotate left", "Rotate right", "Thrust", "Fire", "Nova bomb", "Space jump", "Pause", "Mute"}
+var actLabels = [numActions]string{mark("Rotate left"), mark("Rotate right"), mark("Thrust"), mark("Fire"), mark("Nova bomb"), mark("Space jump"), mark("Pause"), mark("Mute")}
 
 // keySlots is the number of keys that can be bound to one action.
 const keySlots = 3
@@ -45,6 +45,8 @@ func keyLabel(code string) string {
 	switch {
 	case code == "":
 		return "-"
+	case code == "Space":
+		return tr("Space")
 	case strings.HasPrefix(code, "Key"):
 		return code[3:]
 	case strings.HasPrefix(code, "Digit"):
@@ -54,9 +56,9 @@ func keyLabel(code string) string {
 	case strings.HasPrefix(code, "Arrow"):
 		return map[string]string{"Left": "←", "Right": "→", "Up": "↑", "Down": "↓"}[code[5:]]
 	case strings.HasSuffix(code, "Left") && len(code) > 4:
-		return "L-" + code[:len(code)-4]
+		return tr("L-{key}", "key", code[:len(code)-4])
 	case strings.HasSuffix(code, "Right") && len(code) > 5:
-		return "R-" + code[:len(code)-5]
+		return tr("R-{key}", "key", code[:len(code)-5])
 	}
 	return code
 }
@@ -78,18 +80,18 @@ type difficulty struct {
 }
 
 var difficulties = []difficulty{
-	{"supereasy", "SUPER EASY", "S.EASY", 6, 3, 0.6, 1.9, 0.7, 0.6, -1, 0.5, true,
-		"6 ships, 3 bombs, a shield on every ship, slow and sleepy enemies. Score x0.5"},
-	{"easy", "EASY", "EASY", 4, 2, 0.8, 1.35, 0.85, 0.8, 0, 0.75, false,
-		"4 ships, 2 bombs, slower rocks and enemies. Score x0.75"},
-	{"normal", "NORMAL", "NORMAL", 3, 1, 1, 1, 1, 1, 0, 1, false,
-		"3 ships, 1 bomb. The game as designed. Score x1"},
-	{"hard", "HARD", "HARD", 3, 1, 1.2, 0.8, 1.15, 1.25, 1, 1.5, false,
-		"Faster everything, more rocks, tougher guardians. Score x1.5"},
-	{"superhard", "SUPER HARD", "S.HARD", 2, 0, 1.4, 0.65, 1.3, 1.5, 2, 2, false,
-		"2 ships, no bombs, fast and trigger-happy enemies. Score x2"},
-	{"insane", "INSANE", "INSANE", 1, 0, 1.65, 0.5, 1.5, 1.8, 3, 3, false,
-		"One ship. No bombs. Everything wants you gone. Score x3"},
+	{"supereasy", mark("SUPER EASY"), mark("S.EASY"), 6, 3, 0.6, 1.9, 0.7, 0.6, -1, 0.5, true,
+		mark("6 ships, 3 bombs, a shield on every ship, slow and sleepy enemies. Score x0.5")},
+	{"easy", mark("EASY"), mark("EASY"), 4, 2, 0.8, 1.35, 0.85, 0.8, 0, 0.75, false,
+		mark("4 ships, 2 bombs, slower rocks and enemies. Score x0.75")},
+	{"normal", mark("NORMAL"), mark("NORMAL"), 3, 1, 1, 1, 1, 1, 0, 1, false,
+		mark("3 ships, 1 bomb. The game as designed. Score x1")},
+	{"hard", mark("HARD"), mark("HARD"), 3, 1, 1.2, 0.8, 1.15, 1.25, 1, 1.5, false,
+		mark("Faster everything, more rocks, tougher guardians. Score x1.5")},
+	{"superhard", mark("SUPER HARD"), mark("S.HARD"), 2, 0, 1.4, 0.65, 1.3, 1.5, 2, 2, false,
+		mark("2 ships, no bombs, fast and trigger-happy enemies. Score x2")},
+	{"insane", mark("INSANE"), mark("INSANE"), 1, 0, 1.65, 0.5, 1.5, 1.8, 3, 3, false,
+		mark("One ship. No bombs. Everything wants you gone. Score x3")},
 }
 
 const defaultDiff = 2
@@ -100,7 +102,7 @@ func diffShort(id string) string {
 			return d.short
 		}
 	}
-	return "NORMAL"
+	return mark("NORMAL")
 }
 
 // ------------------------------------------------------------------ colours
@@ -117,7 +119,7 @@ const (
 	numColors
 )
 
-var colorLabels = [numColors]string{"Ship", "Shots", "Rock", "Ice", "Iron", "Crystal", "Enemies", "Stars"}
+var colorLabels = [numColors]string{mark("Ship"), mark("Shots"), mark("Rock"), mark("Ice"), mark("Iron"), mark("Crystal"), mark("Enemies"), mark("Stars")}
 
 type theme struct {
 	name   string
@@ -125,11 +127,11 @@ type theme struct {
 }
 
 var themes = []theme{
-	{"Default", [numColors]string{"#1fa8d8", "#c9ffe9", "#c9a98a", "#9fe3ff", "#c5d0de", "#ff6bf0", "#ff5c7a", "#ffd84a"}},
-	{"Neon", [numColors]string{"#00ffd0", "#faff00", "#ff7a00", "#00b3ff", "#b78cff", "#ff00aa", "#ff2b2b", "#aaff00"}},
-	{"Retro phosphor", [numColors]string{"#33ff66", "#b6ffc8", "#2fd45a", "#7dffa0", "#1fa844", "#d8ffe2", "#9dff3a", "#eaff8a"}},
-	{"Colour-blind friendly", [numColors]string{"#56b4e9", "#ffffff", "#e69f00", "#0072b2", "#bbbbbb", "#cc79a7", "#d55e00", "#f0e442"}},
-	{"Monochrome", [numColors]string{"#ffffff", "#ffffff", "#bdbdbd", "#e6e6e6", "#8f8f8f", "#ffffff", "#d0d0d0", "#ffffff"}},
+	{mark("Default"), [numColors]string{"#1fa8d8", "#c9ffe9", "#c9a98a", "#9fe3ff", "#c5d0de", "#ff6bf0", "#ff5c7a", "#ffd84a"}},
+	{mark("Neon"), [numColors]string{"#00ffd0", "#faff00", "#ff7a00", "#00b3ff", "#b78cff", "#ff00aa", "#ff2b2b", "#aaff00"}},
+	{mark("Retro phosphor"), [numColors]string{"#33ff66", "#b6ffc8", "#2fd45a", "#7dffa0", "#1fa844", "#d8ffe2", "#9dff3a", "#eaff8a"}},
+	{mark("Colour-blind friendly"), [numColors]string{"#56b4e9", "#ffffff", "#e69f00", "#0072b2", "#bbbbbb", "#cc79a7", "#d55e00", "#f0e442"}},
+	{mark("Monochrome"), [numColors]string{"#ffffff", "#ffffff", "#bdbdbd", "#e6e6e6", "#8f8f8f", "#ffffff", "#d0d0d0", "#ffffff"}},
 }
 
 func validColor(s string) bool {
@@ -196,6 +198,17 @@ func loadSettings() {
 	})
 }
 
+// savedLang is the language the player has chosen, if any.
+func savedLang() (l string) {
+	try(func() {
+		raw := win.Get("localStorage").Call("getItem", settingsKey)
+		if v := win.Get("JSON").Call("parse", raw).Get("lang"); v.Type() == js.TypeString {
+			l = v.String()
+		}
+	})
+	return l
+}
+
 func saveSettings() {
 	keys := map[string]any{}
 	for a, pair := range cfg.keys {
@@ -206,12 +219,16 @@ func saveSettings() {
 		colors[i] = c
 	}
 	try(func() {
-		data := win.Get("JSON").Call("stringify", map[string]any{
+		o := map[string]any{
 			"difficulty": difficulties[cfg.diff].id,
 			"keys":       keys,
 			"colors":     colors,
-		})
-		win.Get("localStorage").Call("setItem", settingsKey, data)
+		}
+		// The page keeps the language choice in the same place.
+		if l := savedLang(); l != "" {
+			o["lang"] = l
+		}
+		win.Get("localStorage").Call("setItem", settingsKey, win.Get("JSON").Call("stringify", o))
 	})
 }
 
@@ -250,6 +267,8 @@ var (
 	keyBtns                                 [numActions][keySlots]js.Value
 	colorInputs                             [numColors]js.Value
 	gearShown                               bool
+	actSpans                                [numActions]js.Value
+	colorSpans                              [numColors]js.Value
 )
 
 func el(tag, class, txt string) js.Value {
@@ -272,7 +291,7 @@ func setupSettings() {
 
 	row := doc.Call("getElementById", "diffRow")
 	for i, d := range difficulties {
-		b := el("button", "", d.name)
+		b := el("button", "", tr(d.name))
 		b.Set("type", "button")
 		listen(b, "click", func(js.Value) {
 			cfg.diff = i
@@ -285,7 +304,8 @@ func setupSettings() {
 
 	rows := doc.Call("getElementById", "keyRows")
 	for a := action(0); a < numActions; a++ {
-		rows.Call("appendChild", el("span", "lbl", actLabels[a]))
+		actSpans[a] = el("span", "lbl", tr(actLabels[a]))
+		rows.Call("appendChild", actSpans[a])
 		for slot := 0; slot < keySlots; slot++ {
 			b := el("button", "key", "")
 			b.Set("type", "button")
@@ -298,9 +318,9 @@ func setupSettings() {
 		}
 	}
 
-	themeSel.Call("appendChild", el("option", "", "Custom"))
+	themeSel.Call("appendChild", el("option", "", tr("Custom")))
 	for _, t := range themes {
-		themeSel.Call("appendChild", el("option", "", t.name))
+		themeSel.Call("appendChild", el("option", "", tr(t.name)))
 	}
 	listen(themeSel, "change", func(js.Value) {
 		if i := themeSel.Get("selectedIndex").Int(); i > 0 {
@@ -311,7 +331,9 @@ func setupSettings() {
 	})
 	crow := doc.Call("getElementById", "colorRows")
 	for i := 0; i < numColors; i++ {
-		lab := el("label", "", colorLabels[i])
+		lab := el("label", "", "")
+		colorSpans[i] = el("span", "", tr(colorLabels[i]))
+		lab.Call("appendChild", colorSpans[i])
 		in := el("input", "", "")
 		in.Set("type", "color")
 		listen(in, "input", func(js.Value) {
@@ -340,16 +362,39 @@ func setupSettings() {
 	refreshSettings()
 }
 
+// relabel shows the settings and the name form in a new language. The page
+// takes care of the text that is in index.html.
+func relabel() {
+	for i, b := range diffBtns {
+		b.Set("textContent", tr(difficulties[i].name))
+	}
+	for a, s := range actSpans {
+		s.Set("textContent", tr(actLabels[a]))
+	}
+	for i, s := range colorSpans {
+		s.Set("textContent", tr(colorLabels[i]))
+	}
+	opts := themeSel.Get("options")
+	opts.Index(0).Set("textContent", tr("Custom"))
+	for i, t := range themes {
+		opts.Index(i+1).Set("textContent", tr(t.name))
+	}
+	refreshSettings()
+	if g.asked {
+		labelEntry()
+	}
+}
+
 func refreshSettings() {
 	for i, b := range diffBtns {
 		b.Get("classList").Call("toggle", "on", i == cfg.diff)
 	}
-	diffInfo.Set("textContent", difficulties[cfg.diff].blurb)
+	diffInfo.Set("textContent", tr(difficulties[cfg.diff].blurb))
 	for a := range keyBtns {
 		for slot, b := range keyBtns[a] {
 			waiting := capAct == action(a) && capSlot == slot
 			if waiting {
-				b.Set("textContent", "press a key…")
+				b.Set("textContent", tr("press a key…"))
 			} else {
 				b.Set("textContent", keyLabel(cfg.keys[a][slot]))
 			}

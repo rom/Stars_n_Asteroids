@@ -424,7 +424,7 @@ func (g *game) addScore(pts int, x, y float64) {
 		g.nextLife += lifeEvery
 		if g.lives < maxLives {
 			g.lives++
-			g.say(g.ship.x, g.ship.y-40, "EXTRA SHIP", "#7dff9a")
+			g.say(g.ship.x, g.ship.y-40, tr("EXTRA SHIP"), "#7dff9a")
 			snd.extraLife()
 		}
 	}
@@ -656,11 +656,7 @@ func (g *game) update(dt float64) {
 		if g.overT > 1.6 && !g.asked {
 			g.asked = true
 			if g.score > 0 && g.practice <= 1 {
-				title := "GAME OVER"
-				if g.won {
-					title = "GALAXY CLEARED!"
-				}
-				showEntry(title, "Score "+commas(g.score)+" - enter your name, pilot")
+				showEntry()
 			}
 		} else if g.asked && (g.score == 0 || g.practice > 1) && rawHit("Enter", "Space", "Tap") {
 			g.toTitle(true)
@@ -783,7 +779,7 @@ func (g *game) play(dt float64) {
 		g.clearT = 3
 		bonus := int(250 * float64(l.Num) * g.diff.score)
 		g.score += bonus
-		g.say(W/2, H/2+70, "LEVEL BONUS +"+commas(bonus), "#ffd84a")
+		g.say(W/2, H/2+70, tr("LEVEL BONUS +{n}", "n", commas(bonus)), "#ffd84a")
 		if l.Num == levels.Count {
 			snd.win()
 			snd.setMusic(musQuiet, 0)
@@ -944,7 +940,7 @@ func (g *game) spaceJump() {
 	}
 	if best < 24 { // screen is packed solid: no free spot to arrive in
 		snd.denied()
-		g.say(s.x, s.y-34, "NO CLEAR SPACE", "#ff8a8a")
+		g.say(s.x, s.y-34, tr("NO CLEAR SPACE"), "#ff8a8a")
 		s.jumpCool = 0.5
 		return
 	}
@@ -1107,7 +1103,7 @@ func (g *game) collect(p *pickup) {
 		g.stars++
 		if g.stars%starsPerX == 0 && g.mult < maxMult {
 			g.mult++
-			g.say(s.x, s.y-34, "MULTIPLIER x"+strconv.Itoa(g.mult), "#ffd84a")
+			g.say(s.x, s.y-34, tr("MULTIPLIER x{n}", "n", g.mult), "#ffd84a")
 		}
 		g.addScore(50, p.x, p.y)
 		g.burst(p.x, p.y, 8, 120, 0.4, 2, cfg.colors[cStar])
@@ -1115,18 +1111,18 @@ func (g *game) collect(p *pickup) {
 		return
 	case pTriple:
 		s.triple = 14
-		g.say(s.x, s.y-34, "TRIPLE SHOT", "#7dff9a")
+		g.say(s.x, s.y-34, tr("TRIPLE SHOT"), "#7dff9a")
 	case pRapid:
 		s.rapid = 14
-		g.say(s.x, s.y-34, "RAPID FIRE", "#ff9d5c")
+		g.say(s.x, s.y-34, tr("RAPID FIRE"), "#ff9d5c")
 	case pShield:
 		s.shield = true
-		g.say(s.x, s.y-34, "SHIELD", "#7df0ff")
+		g.say(s.x, s.y-34, tr("SHIELD"), "#7df0ff")
 	case pBomb:
 		if g.bombs < maxBombs {
 			g.bombs++
 		}
-		g.say(s.x, s.y-34, "NOVA BOMB", "#ff6bf0")
+		g.say(s.x, s.y-34, tr("NOVA BOMB"), "#ff6bf0")
 	}
 	g.addScore(100, p.x, p.y)
 	snd.powerup()
@@ -1181,10 +1177,15 @@ func (g *game) compact() {
 	g.warps = w
 }
 
+// commas groups the digits of a number, with spaces in Swedish.
 func commas(n int) string {
+	sep := ","
+	if inSwed {
+		sep = "\u00a0"
+	}
 	s := strconv.Itoa(n)
 	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
+		s = s[:i] + sep + s[i:]
 	}
 	return s
 }
